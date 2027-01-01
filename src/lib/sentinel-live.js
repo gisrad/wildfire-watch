@@ -1,6 +1,6 @@
 const TIMEOUT_MS = 12_000;
 
-export function createLiveFeed({ endpoint, recordsKey, onView }) {
+export function createLiveFeed({ endpoint, recordsKey, onView, fetchImpl = fetch }) {
   const snapshots = new Map();
   let pending;
 
@@ -22,7 +22,7 @@ export function createLiveFeed({ endpoint, recordsKey, onView }) {
     let view;
     try {
       // Read the Worker snapshot, not a legacy or stale browser-cached API body.
-      const res = await fetch(`${endpoint}?hours=${hours}`, { signal: controller.signal, cache: 'no-store' });
+      const res = await fetchImpl(`${endpoint}?hours=${hours}`, { signal: controller.signal, cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data.hours !== hours || !Array.isArray(data[recordsKey]) ||

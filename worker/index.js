@@ -1,35 +1,68 @@
-// Worker publik fire.transbulent.id: aset statis, API hotspot (dengan edge cache & agregasi persistensi), dan ingest FIRMS terjadwal ke D1.
-// MAP_KEY FIRMS hanya ada di secret FIRMS_MAP_KEY dan tidak pernah dikirim ke browser.
+// Standalone public Worker for wildfire-watch (Sentinel Api).
+// Serves static assets, read-only /api/hotspots and /api/status endpoints, Esri tile failover proxy, and scheduled NASA FIRMS VIIRS ingest to D1.
 import { describeIngest, publicRun, recordIngestFailure, sourceFailure, withIngestLease } from './sentinel-ingest.js';
 
-
 const FIRMS_BASE = 'https://firms.modaps.eosdis.nasa.gov/api/area/csv';
-// Batas timur 141,02° = garis batas RI–PNG; lebih dari itu memasukkan titik PNG.
 const INDONESIA_BBOX = '94,-11.5,141.02,6.5';
 const SOURCES = ['VIIRS_NOAA20_NRT', 'VIIRS_NOAA21_NRT'];
-// Rentang 1 hari FIRMS sering belum memuat lintasan terbaru; ambil 2 hari lalu buang duplikat lewat PRIMARY KEY.
 const INGEST_DAYS = 2;
 const RETAIN_SECONDS = 7 * 24 * 3600;
 const STALE_SECONDS = 60 * 60;
 const VALID_HOURS = [24, 48, 72, 168];
 const PERSIST_CELL = 0.02;
 const CACHE_VER = 3;
-const ROWS_PER_INSERT = 12; // 8 kolom x 12 baris = 96 parameter, di bawah batas D1 (100)
+const ROWS_PER_INSERT = 12; // 8 columns x 12 rows = 96 params (< 100 D1 limit)
 
 const CSP = [
   "default-src 'self'",
-  // Cloudflare auto-injects a versioned /beacon.min.js/<build> URL; the collector is same-origin.
-  "script-src 'self' https://static.cloudflareinsights.com/beacon.min.js/",
+  "script-src 'self' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://tiles.openfreemap.org https://s3.amazonaws.com https://server.arcgisonline.com",
-  "connect-src 'self' https://tiles.openfreemap.org https://s3.amazonaws.com https://server.arcgisonline.com",
-  "font-src 'self' https://tiles.openfreemap.org",
+  "img-src 'self' data: blob: https://tiles.openfreemap.org https://s3.amazonaws.com https://server.arcgisonline.com https://*.basemaps.cartocdn.com https://tile.openstreetmap.org",
+  "connect-src 'self' https://tiles.openfreemap.org https://s3.amazonaws.com https://server.arcgisonline.com https://*.basemaps.cartocdn.com https://tile.openstreetmap.org https://cloudflareinsights.com",
+  "font-src 'self'",
   "worker-src 'self' blob:",
   "child-src blob:",
   "frame-ancestors 'none'",
   "base-uri 'none'",
   "form-action 'none'"
 ].join('; ');
+
+const SCANNER_DOTENV_RE = /(?:^|\/)\.env(?:$|[._-])|\.env(?:\.[a-z0-9_-]+)?$/i;
+const SCANNER_EXT_RE =
+  /\.(?:php[0-9]?|phtml|phar|asp|aspx|jsp|jspx|cgi|pl|py|sh|sql|sqlite3?|dump|zip|rar|7z|tar|gz|tgz|bz2|xz|bak|old|orig|save|swp|swo|log|ya?ml|ini|conf|config)$/i;
+const SCANNER_PREFIX_RE =
+  /^\/(?:wp-(?:admin|content|includes|json|login|config|cron|signup|trackback)(?:\/|$|\.)|wordpress(?:\/|$)|xmlrpc\.php$|phpmyadmin(?:\/|$)|pma(?:\/|$)|adminer(?:\/|$|\.)|cgi-bin(?:\/|$)|vendor\/|___proxy_subdomain|livewire\/|telescope(?:\/|$)|_profiler(?:\/|$)|actuator(?:\/|$)|server-status$|admin\/login(?:\/|$)|\.(?:git|svn|hg|aws|ssh|docker|vscode|DS_Store)(?:\/|$))/i;
+
+export function isScannerProbePath(pathname) {
+  if (typeof pathname !== 'string' || pathname.length === 0) return false;
+  if (pathname.includes('\0') || pathname.includes('\\')) return true;
+  let decoded = pathname;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return true;
+  }
+  if (decoded.includes('\0') || decoded.includes('\\')) return true;
+  return (
+    SCANNER_DOTENV_RE.test(decoded) ||
+    SCANNER_EXT_RE.test(decoded) ||
+    SCANNER_PREFIX_RE.test(decoded)
+  );
+}
+
+const TILE_ROUTE_RX = /^\/api\/tiles\/(dark|dark_ref|light|light_ref|esri)\/(\d{1,2})\/(\d+)\/(\d+)\.(png|jpg)$/;
+const TILE_HEADERS = {
+  'User-Agent': 'Sentinel-Fire/2.0 (+https://fire.transbulent.id)',
+  Accept: 'image/png,image/jpeg,image/*,*/*'
+};
+
+const ESRI_TILE_SERVICES = {
+  dark: 'Canvas/World_Dark_Gray_Base',
+  dark_ref: 'Canvas/World_Dark_Gray_Reference',
+  light: 'Canvas/World_Light_Gray_Base',
+  light_ref: 'Canvas/World_Light_Gray_Reference',
+  esri: 'World_Imagery'
+};
 
 function isForeignTerritory(lat, lon) {
   if (lon >= 98.2 && lon <= 104.7 && lat >= 1.22) {
@@ -52,8 +85,11 @@ function isForeignTerritory(lat, lon) {
 function securityHeaders(headers) {
   headers.set('Content-Security-Policy', CSP);
   headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Frame-Options', 'DENY');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   headers.set('Permissions-Policy', 'geolocation=(), camera=(), microphone=()');
+  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  headers.set('Cross-Origin-Resource-Policy', 'same-origin');
   headers.set('Strict-Transport-Security', 'max-age=31536000');
   return headers;
 }
@@ -78,7 +114,6 @@ function hotspotCacheRequest(hours) {
   return new Request(`https://cache.wildfire-watch.internal/api/hotspots?v=${CACHE_VER}&hours=${hours}`, { method: 'GET' });
 }
 
-// acq_date "YYYY-MM-DD" + acq_time "HHMM" (UTC, kadang tanpa nol depan) -> detik Unix
 function acqTimestamp(date, time) {
   const t = String(time).padStart(4, '0');
   const ms = Date.parse(`${date}T${t.slice(0, 2)}:${t.slice(2, 4)}:00Z`);
@@ -193,7 +228,6 @@ async function ingest(env) {
   }
 }
 
-
 async function queryPersistentCells(env) {
   const res = await env.DB.prepare(
     `SELECT
@@ -260,7 +294,6 @@ async function hotspots(url, env, ctx) {
       health,
       hours,
       persistent_cells: persistentCells ?? [],
-      // [lon, lat, frp, acq_ts, sat, conf, daynight]
       points
     },
     200,
@@ -270,6 +303,48 @@ async function hotspots(url, env, ctx) {
   return resp;
 }
 
+async function proxyTile(request, url, match, ctx) {
+  const [, style, zRaw, xRaw, yRaw, ext] = match;
+  const z = Number(zRaw), x = Number(xRaw), y = Number(yRaw);
+  const limit = 2 ** z;
+  if (!Number.isInteger(z) || z < 0 || z > 16 || !Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || x >= limit || y < 0 || y >= limit) {
+    return json({ error: 'not found' }, 404);
+  }
+  const cache = caches.default;
+  const cacheKey = new Request(`${url.origin}${url.pathname}?v=2`, { method: 'GET' });
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    return request.method === 'HEAD' ? new Response(null, { status: cached.status, headers: cached.headers }) : cached;
+  }
+  const service = ESRI_TILE_SERVICES[style];
+  const target = service ? `https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/${z}/${y}/${x}` : null;
+  if (!target) return json({ error: 'not found' }, 404);
+
+  try {
+    const res = await fetch(target, { headers: TILE_HEADERS, signal: AbortSignal.timeout(5000) });
+    const ct = res.headers.get('content-type') || '';
+    if (res.status !== 200 || ct.includes('text/html')) {
+      await res.body?.cancel();
+      return new Response('Tile unavailable', { status: res.status === 404 ? 404 : 502, headers: { 'Cache-Control': 'no-store' } });
+    }
+    const headers = new Headers({
+      'Content-Type': ct || (ext === 'jpg' ? 'image/jpeg' : 'image/png'),
+      'Cache-Control': 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+      'Access-Control-Allow-Origin': '*'
+    });
+    if (request.method === 'HEAD') {
+      await res.body?.cancel();
+      return new Response(null, { status: 200, headers });
+    }
+    const out = new Response(res.body, { status: 200, headers });
+    ctx.waitUntil(cache.put(cacheKey, out.clone()));
+    return out;
+  } catch {
+    return new Response('Tile unavailable', { status: 502, headers: { 'Cache-Control': 'no-store' } });
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -277,8 +352,14 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 308);
     }
+    if (isScannerProbePath(url.pathname)) {
+      return new Response('Not Found', {
+        status: 404,
+        headers: securityHeaders(new Headers({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }))
+      });
+    }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      return new Response('Method Not Allowed', { status: 405, headers: securityHeaders(new Headers({ Allow: 'GET, HEAD' })) });
     }
     try {
       if (url.pathname === '/api/hotspots') return await hotspots(url, env, ctx);
@@ -295,6 +376,8 @@ export default {
           stored: count.n
         }, 200, 60);
       }
+      const tileMatch = url.pathname.match(TILE_ROUTE_RX);
+      if (tileMatch) return await proxyTile(request, url, tileMatch, ctx);
       if (url.pathname.startsWith('/api/')) return json({ error: 'not found' }, 404);
     } catch (err) {
       console.error(err);
@@ -303,6 +386,16 @@ export default {
     const res = await env.ASSETS.fetch(request);
     const out = new Response(res.body, res);
     securityHeaders(out.headers);
+    const ct = out.headers.get('content-type') || '';
+    if (res.status === 200 || res.status === 304) {
+      if (url.pathname.startsWith('/_astro/') || url.pathname.startsWith('/fonts/')) {
+        out.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+      } else if (url.pathname.endsWith('.geojson') || url.pathname.startsWith('/data/')) {
+        out.headers.set('Cache-Control', 'public, max-age=86400');
+      } else if (ct.includes('text/html')) {
+        out.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+      }
+    }
     return out;
   },
 

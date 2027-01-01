@@ -1,7 +1,7 @@
 {
   "name": "wildfire-watch",
-  "version": "1.1.0",
-  "description": "Indonesia wildfire & peatland hotspot monitor (NASA FIRMS VIIRS 375 m, NOAA-20/21) that flags suspected stationary industrial/PLTU/smelter and volcano sources, with 3D terrain and a historical karhutla replay.",
+  "version": "2.0.0",
+  "description": "Indonesia wildfire & peatland hotspot monitor (NASA FIRMS VIIRS 375 m, NOAA-20/21) with a dual-theme broadsheet UI (Obsidian / Warm Newsprint), suspected stationary source flagging, activity SVG chart, CSV/GeoJSON export, command palette, and hardened Cloudflare Worker.",
   "license": "MIT",
   "type": "module",
   "homepage": "https://fire.transbulent.id",
@@ -32,7 +32,9 @@
     "build": "astro build",
     "preview": "astro preview --host 127.0.0.1 --port 4324",
     "bake:replay": "node scripts/bake-replay.mjs",
-    "check:security": "node scripts/security-check.mjs"
+    "check:security": "node scripts/security-check.mjs",
+    "check:ui": "node scripts/check-ui-hygiene.mjs",
+    "test": "node --test tests/worker.test.mjs"
   },
   "dependencies": {
     "astro": "5.16.5",
