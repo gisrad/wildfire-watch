@@ -1,7 +1,14 @@
 // Pure ESM exporters for NASA FIRMS VIIRS hotspot features (Node & browser compatible).
+import { classifyThermalSignature } from './fire-metrics.js';
 
 export const FIRE_CSV_HEADER =
-  'acq_time_utc,lat,lon,frp_mw,confidence,satellite,daynight,category_est,subtype,site_est,peat_est,province';
+  'acq_time_utc,lat,lon,frp_mw,confidence,satellite,daynight,category_est,subtype,site_est,peat_est,province,bright_ti4_k,bright_ti5_k,delta_t_k,scan_km,track_km,pixel_area_ha,thermal_phase_est';
+
+function finiteOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
 
 function toUtcIso(ts) {
   const n = Number(ts);
@@ -22,14 +29,22 @@ function csvCell(value) {
 function normalizeRow(feature) {
   const coords = feature?.geometry?.coordinates || [];
   const p = feature?.properties || {};
-  const lon = Number(coords[0]);
-  const lat = Number(coords[1]);
-  const frp = Number(p.frp);
+  const lon = finiteOrNull(coords[0]);
+  const lat = finiteOrNull(coords[1]);
+  const frp = finiteOrNull(p.frp);
+  const ti4 = finiteOrNull(p.ti4);
+  const ti5 = finiteOrNull(p.ti5);
+  const scan = finiteOrNull(p.scan);
+  const track = finiteOrNull(p.track);
+  const sig = classifyThermalSignature(ti4, ti5, frp, p.dn, Boolean(p.peat));
+  const pixelAreaHa = scan !== null && scan > 0 && track !== null && track > 0
+    ? Number((Math.max(0.25, Math.min(2.5, scan)) * Math.max(0.25, Math.min(2.5, track)) * 100).toFixed(1))
+    : null;
   return {
     acq_time_utc: toUtcIso(p.ts),
-    lat: Number.isFinite(lat) ? Number(lat.toFixed(5)) : '',
-    lon: Number.isFinite(lon) ? Number(lon.toFixed(5)) : '',
-    frp_mw: Number.isFinite(frp) ? Number(frp.toFixed(1)) : '',
+    lat: lat !== null ? Number(lat.toFixed(5)) : '',
+    lon: lon !== null ? Number(lon.toFixed(5)) : '',
+    frp_mw: frp !== null ? Number(frp.toFixed(1)) : '',
     confidence: p.conf || '',
     satellite: p.sat || '',
     daynight: p.dn || '',
@@ -37,7 +52,14 @@ function normalizeRow(feature) {
     subtype: p.subType || '',
     site_est: p.siteName || '',
     peat_est: p.peat ? 'true' : 'false',
-    province: p.province || ''
+    province: p.province || '',
+    bright_ti4_k: ti4 !== null ? Number(ti4.toFixed(1)) : '',
+    bright_ti5_k: ti5 !== null ? Number(ti5.toFixed(1)) : '',
+    delta_t_k: sig.deltaT !== null ? sig.deltaT : '',
+    scan_km: scan !== null ? Number(scan.toFixed(2)) : '',
+    track_km: track !== null ? Number(track.toFixed(2)) : '',
+    pixel_area_ha: pixelAreaHa !== null ? pixelAreaHa : '',
+    thermal_phase_est: ti4 !== null ? sig.code : ''
   };
 }
 
@@ -58,7 +80,14 @@ export function toFireCsv(features = []) {
         r.subtype,
         r.site_est,
         r.peat_est,
-        r.province
+        r.province,
+        r.bright_ti4_k,
+        r.bright_ti5_k,
+        r.delta_t_k,
+        r.scan_km,
+        r.track_km,
+        r.pixel_area_ha,
+        r.thermal_phase_est
       ]
         .map(csvCell)
         .join(',')
@@ -88,7 +117,14 @@ export function toFireGeoJson(features = []) {
         subtype: r.subtype || null,
         site_est: r.site_est || null,
         peat_est: r.peat_est === 'true',
-        province: r.province || null
+        province: r.province || null,
+        bright_ti4_k: r.bright_ti4_k === '' ? null : r.bright_ti4_k,
+        bright_ti5_k: r.bright_ti5_k === '' ? null : r.bright_ti5_k,
+        delta_t_k: r.delta_t_k === '' ? null : r.delta_t_k,
+        scan_km: r.scan_km === '' ? null : r.scan_km,
+        track_km: r.track_km === '' ? null : r.track_km,
+        pixel_area_ha: r.pixel_area_ha === '' ? null : r.pixel_area_ha,
+        thermal_phase_est: r.thermal_phase_est || null
       }
     });
   }

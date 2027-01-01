@@ -1,0 +1,210 @@
+---
+import '../styles/editorial.css';
+
+const title = 'Analisis, Rekor & Tren · Sentinel Api';
+const description = 'Rekor live, indeks anomali harian, tren 14–90 hari, profil diurnal WIB, dan peringkat provinsi deteksi titik panas NASA FIRMS VIIRS 375 m Indonesia.';
+const canonicalUrl = 'https://fire.transbulent.id/analisis/';
+const ogImage = 'https://fire.transbulent.id/og-fire.png?v=20261124';
+---
+<!doctype html>
+<html lang="id" data-theme="dark" class="page-scroll">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/SchibstedGrotesk-wght.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/Newsreader-wght.woff2" crossorigin />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta name="theme-color" content="#141413" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="Sentinel Api · Transbulent" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="top-index-bar" aria-label="Navigasi edisi Sentinel Api">
+      <div class="top-breadcrumb">
+        <a href="/" class="top-crumb-host">fire.transbulent.id</a>
+        <span class="top-crumb-sep">/</span>
+        <span class="top-index-num">01</span>
+        <span class="top-crumb-label">Analisis &amp; Rekor</span>
+      </div>
+      <nav class="top-nav" aria-label="Halaman utama">
+        <a href="/">00 Peta</a>
+        <a href="/analisis/" aria-current="page">01 Analisis</a>
+      </nav>
+      <div class="top-actions">
+        <button type="button" class="top-theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Ganti tema tampilan">
+          <svg class="top-icon ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+          </svg>
+          <svg class="top-icon ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <span class="theme-label">Newsprint</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="analytics-main">
+      <section class="an-hero">
+        <span class="an-eyebrow">Edisi Analitik · 01</span>
+        <h1>Rekor, Tren &amp; Profil Diurnal</h1>
+        <p class="an-lead">
+          Ringkasan jangka panjang deteksi titik panas satelit NASA FIRMS VIIRS 375 m (NOAA-20 &amp; NOAA-21) di Indonesia.
+          Seluruh angka memisahkan dugaan sumber tetap/kawah dari deteksi lahan dan zona gambut perkiraan.
+        </p>
+        <div class="an-status-row">
+          <span id="an-status" role="status">Memuat analitik…</span>
+          <button id="an-retry" type="button" class="an-retry" hidden>Coba lagi</button>
+          <a href="https://firms.modaps.eosdis.nasa.gov/map/">Peta resmi NASA FIRMS <span class="arrow-nudge" aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
+      <section class="an-section" aria-labelledby="sec-records">
+        <div class="an-sec-head">
+          <h2 id="sec-records">Papan Rekor &amp; Anomali (Arsip Live)</h2>
+          <span class="an-sec-meta">NOAA-20 + NOAA-21 · nominal+</span>
+        </div>
+        <dl class="an-kpi-grid">
+          <div>
+            <dt>FRP tunggal tertinggi</dt>
+            <dd id="rec-frp">–</dd>
+            <span id="rec-frp-sub" class="an-kpi-sub">–</span>
+          </div>
+          <div>
+            <dt>Suhu kecerahan T_I4 puncak</dt>
+            <dd id="rec-ti4">–</dd>
+            <span id="rec-ti4-sub" class="an-kpi-sub">–</span>
+          </div>
+          <div>
+            <dt>Hari terpadat (lahan)</dt>
+            <dd id="rec-day">–</dd>
+            <span id="rec-day-sub" class="an-kpi-sub">–</span>
+          </div>
+          <div>
+            <dt>Puncak koridor gambut</dt>
+            <dd id="rec-peat">–</dd>
+            <span id="rec-peat-sub" class="an-kpi-sub">–</span>
+          </div>
+          <div>
+            <dt>Puncak provinsi harian</dt>
+            <dd id="rec-prov">–</dd>
+            <span id="rec-prov-sub" class="an-kpi-sub">–</span>
+          </div>
+          <div>
+            <dt>Indeks anomali harian</dt>
+            <dd id="rec-anom">–</dd>
+            <span id="rec-anom-sub" class="an-kpi-sub">–</span>
+          </div>
+        </dl>
+        <div class="an-benchmark">
+          <div>
+            <strong>Pembanding Historis: Kalimantan Tengah 2019 (Replay)</strong>
+            <p id="an-benchmark-copy">43.786 deteksi · 20 hari (1–20 Sep 2019) · arsip benchmark VIIRS SNPP + NOAA-20, terpisah dari rekor live.</p>
+          </div>
+          <a href="/">Buka di peta <span class="arrow-nudge" aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
+      <section class="an-section" aria-labelledby="sec-brief">
+        <div class="an-sec-head">
+          <h2 id="sec-brief">Ringkasan Situasi AI</h2>
+          <span id="an-brief-meta" class="an-sec-meta">Workers AI / deterministik</span>
+        </div>
+        <div class="an-brief-grid">
+          <article class="an-brief-card">
+            <span class="ai-brief-kicker">24 Jam Terakhir</span>
+            <p id="an-brief-24h">Memuat ringkasan 24 jam…</p>
+          </article>
+          <article class="an-brief-card">
+            <span class="ai-brief-kicker">7 Hari Terakhir</span>
+            <p id="an-brief-7d">Memuat ringkasan 7 hari…</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="an-section" aria-labelledby="sec-trend">
+        <div class="an-sec-head">
+          <h2 id="sec-trend">Tren Deteksi Harian</h2>
+          <div class="an-seg" role="group" aria-label="Rentang grafik tren">
+            <button type="button" data-days="14" aria-pressed="false">14 h</button>
+            <button type="button" data-days="30" aria-pressed="false">30 h</button>
+            <button type="button" data-days="90" aria-pressed="true">90 h</button>
+          </div>
+        </div>
+        <div class="an-chart-frame">
+          <svg id="an-daily-chart" class="an-chart-svg" viewBox="0 0 880 220" role="img" aria-label="Grafik tren deteksi titik panas harian dan rerata bergerak 7 hari"></svg>
+          <div class="an-chart-legend">
+            <span><i class="sw sw-fire"></i> Deteksi lahan</span>
+            <span><i class="sw sw-ind"></i> Dugaan sumber tetap / kawah</span>
+            <span>Garis: rerata bergerak 7 hari</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="an-section" aria-labelledby="sec-diurnal">
+        <div class="an-sec-head">
+          <h2 id="sec-diurnal">Profil Diurnal WIB (7 Hari Terakhir)</h2>
+          <span class="an-sec-meta">00:00 – 23:59 WIB</span>
+        </div>
+        <div class="an-chart-frame">
+          <svg id="an-diurnal-chart" class="an-chart-svg" viewBox="0 0 880 220" role="img" aria-label="Distribusi jam lokal WIB deteksi titik panas 7 hari terakhir"></svg>
+          <div class="an-chart-legend">
+            <span><i class="sw sw-fire"></i> Deteksi lahan</span>
+            <span><i class="sw sw-ind"></i> Dugaan sumber tetap / kawah</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="an-section" aria-labelledby="sec-provinces">
+        <div class="an-sec-head">
+          <h2 id="sec-provinces">Peringkat Provinsi (7 Hari Terakhir)</h2>
+          <span class="an-sec-meta">Nominal+ · wilayah perkiraan</span>
+        </div>
+        <div class="an-table-wrap">
+          <table class="an-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Provinsi</th>
+                <th class="num">Lahan</th>
+                <th class="num">Sel unik (~ha)</th>
+                <th class="num">Gambut</th>
+                <th class="num">Sumber tetap?</th>
+                <th class="num">FRP maks.</th>
+                <th class="num">T_I4 maks.</th>
+                <th>Peta</th>
+              </tr>
+            </thead>
+            <tbody id="an-prov-body">
+              <tr><td colspan="9" class="an-empty">Memuat peringkat provinsi…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="an-notes" aria-label="Catatan metodologi dan batasan ilmiah">
+        <h3>Catatan Metodologi &amp; Batasan (P0)</h3>
+        <ul>
+          <li>Titik panas adalah deteksi anomali termal satelit, bukan konfirmasi kebakaran lapangan.</li>
+          <li>Suhu kecerahan I-4 (3,74 µm) dan I-5 (11,45 µm) dalam Kelvin bukan suhu nyala api fisik; kanal I-4 jenuh sekitar 367 K.</li>
+          <li>Jejak sel unik (~14,06 ha/sel 375 m) dan amplop klaster bukan luas lahan terbakar resmi KLHK.</li>
+          <li>Fire Radiative Power (FRP, MW) ditampilkan per deteksi atau maksimum, tidak pernah dijumlahkan melintasi waktu.</li>
+          <li>Suomi NPP hanya muncul pada arsip benchmark Replay Kalteng 2019. Rujuk <a href="https://firms.modaps.eosdis.nasa.gov/map/">NASA FIRMS</a> untuk peta resmi.</li>
+        </ul>
+      </section>
+    </main>
+
+    <script>
+      import '../scripts/analisis.js';
+    </script>
+  </body>
+</html>

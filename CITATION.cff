@@ -1,18 +1,18 @@
 cff-version: 1.2.0
-title: "Wildfire Watch (Sentinel Api): Real-Time Indonesia VIIRS Hotspot Monitor with Suspected Stationary Thermal Source Flagging"
+title: "Wildfire Watch (Sentinel Api): Real-Time Indonesia VIIRS Hotspot Monitor with Thermal Metrics, Weather Context & Analytics"
 message: "If you use this software or methodology in your research, please cite it using the metadata below."
 type: software
 authors:
   - family-names: "Fajrianshah"
     given-names: "Evans Azka"
     affiliation: "National Research and Innovation Agency (BRIN); Graduate School, Universitas Gadjah Mada"
-version: 2.0.0
+version: 2.5.0
 date-released: "2027-01-01"
 license: MIT
 url: "https://fire.transbulent.id"
 repository-code: "https://github.com/gisrad/wildfire-watch"
 abstract: >-
-  Real-time webGIS platform and edge ingestion pipeline for monitoring NASA FIRMS VIIRS 375 m (NOAA-20 and NOAA-21) active fire detections across the Indonesian archipelago. Implements a two-tier stationary thermal filter that flags suspected coal-fired power plants (PLTU), metallurgical smelters, upstream oil and gas flares, cement/pulp kilns, and active volcano craters, separately from candidate vegetation and peatland wildfires (karhutla), while preserving peatland hydrological corridor alerts. Source categories are suspicions, not confirmed attribution.
+  Real-time webGIS platform and edge ingestion pipeline for monitoring NASA FIRMS VIIRS 375 m (NOAA-20 and NOAA-21) active fire detections across the Indonesian archipelago. Includes brightness temperature (I-4/I-5) and saturation flagging, actual VIIRS scan-by-track footprints, deduplicated cluster cell/envelope area estimates, D1 daily rollups and live records, Open-Meteo surface weather and indicative downwind direction cones, interactive AOI polygon analysis, a broadsheet analytics page, and optional budget-capped Workers AI summaries.
 keywords:
   - wildfire
   - karhutla
@@ -20,6 +20,7 @@ keywords:
   - peatland
   - nasa-firms
   - viirs
+  - open-meteo
   - remote-sensing
   - cloudflare-workers
   - maplibre-gl

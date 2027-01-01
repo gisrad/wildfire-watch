@@ -1,20 +1,48 @@
 // Membuat data Replay statis dari arsip FIRMS (standard processing, SP).
-// Jalankan sekali: FIRMS_MAP_KEY=... npm run bake:replay
+// Jalankan:
+//   FIRMS_MAP_KEY=... npm run bake:replay --workspace apps/fire -- --scenario kalteng-2019
+//   FIRMS_MAP_KEY=... npm run bake:replay --workspace apps/fire -- --scenario sumsel-2023
 // Kunci dibaca dari environment, tidak ditulis ke file mana pun.
 import { writeFile, mkdir } from 'node:fs/promises';
+
+const SCENARIOS = {
+  'kalteng-2019': {
+    id: 'kalteng-2019',
+    title: 'Kalimantan Tengah 2019',
+    place: 'Pulang Pisau – Palangka Raya',
+    bbox: [113.6, -3.4, 114.8, -2.2],
+    start: '2019-09-01',
+    days: 20,
+    sources: ['VIIRS_SNPP_SP', 'VIIRS_NOAA20_SP']
+  },
+  'sumsel-2023': {
+    id: 'sumsel-2023',
+    title: 'Sumatera Selatan 2023',
+    place: 'OKI – Palembang',
+    bbox: [104.6, -3.7, 106.0, -2.4],
+    start: '2023-09-25',
+    days: 20,
+    sources: ['VIIRS_NOAA20_SP', 'VIIRS_SNPP_SP']
+  }
+};
+
+function resolveScenarioId(argv) {
+  const idx = argv.indexOf('--scenario');
+  if (idx >= 0 && argv[idx + 1]) return argv[idx + 1];
+  const eq = argv.find((a) => a.startsWith('--scenario='));
+  if (eq) return eq.slice('--scenario='.length);
+  return 'kalteng-2019';
+}
+
+const scenarioId = resolveScenarioId(process.argv.slice(2));
+const REPLAY = SCENARIOS[scenarioId];
+if (!REPLAY) {
+  throw new Error(`Skenario tidak dikenal "${scenarioId}". Pilihan: ${Object.keys(SCENARIOS).join(', ')}`);
+}
 
 const KEY = process.env.FIRMS_MAP_KEY;
 if (!KEY) throw new Error('Set FIRMS_MAP_KEY di environment');
 
-const REPLAY = {
-  id: 'kalteng-2019',
-  title: 'Kalimantan Tengah 2019',
-  place: 'Pulang Pisau – Palangka Raya',
-  bbox: [113.6, -3.4, 114.8, -2.2],
-  start: '2019-09-01',
-  days: 20,
-  sources: ['VIIRS_SNPP_SP', 'VIIRS_NOAA20_SP']
-};
 const CHUNK_DAYS = 5; // batas API area FIRMS
 
 function addDays(iso, n) {
@@ -31,7 +59,9 @@ for (const source of REPLAY.sources) {
     const date = addDays(REPLAY.start, off);
     const n = Math.min(CHUNK_DAYS, REPLAY.days - off);
     const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${KEY}/${source}/${REPLAY.bbox.join(',')}/${n}/${date}`;
-    const text = await (await fetch(url)).text();
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${source} ${date}: HTTP ${res.status}`);
+    const text = await res.text();
     const lines = text.trim().split('\n');
     const h = lines[0].split(',');
     const ix = (c) => h.indexOf(c);
@@ -57,4 +87,4 @@ await writeFile(
   new URL(`../public/data/replay-${REPLAY.id}.json`, import.meta.url),
   JSON.stringify({ ...REPLAY, t0, source: 'NASA FIRMS VIIRS 375 m (SP archive)', points })
 );
-console.log('total', points.length);
+console.log(REPLAY.id, 'total', points.length);

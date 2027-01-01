@@ -14,7 +14,7 @@ const REQUIRED_FONTS = [
   'IBMPlexMono-500.woff2'
 ];
 
-const CHECKED_PAGES = ['index.astro', '404.astro'];
+const CHECKED_PAGES = ['index.astro', 'analisis.astro', '404.astro'];
 const CHECKED_EXTS = new Set(['.astro', '.js', '.css']);
 const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 const FORBIDDEN_PATTERNS = [

@@ -1,7 +1,7 @@
 {
   "name": "wildfire-watch",
-  "version": "2.0.0",
-  "description": "Indonesia wildfire & peatland hotspot monitor (NASA FIRMS VIIRS 375 m, NOAA-20/21) with a dual-theme broadsheet UI (Obsidian / Warm Newsprint), suspected stationary source flagging, activity SVG chart, CSV/GeoJSON export, command palette, and hardened Cloudflare Worker.",
+  "version": "2.5.0",
+  "description": "Indonesia wildfire & peatland hotspot monitor (NASA FIRMS VIIRS 375 m, NOAA-20/21) with brightness temperature (I-4/I-5), VIIRS pixel footprints, cluster area & Open-Meteo wind cone, daily D1 rollup & records, custom AOI drawing, 01 Analisis page, optional Workers AI briefs, and hardened Cloudflare Worker.",
   "license": "MIT",
   "type": "module",
   "homepage": "https://fire.transbulent.id",
@@ -21,6 +21,7 @@
     "nasa-firms",
     "viirs",
     "remote-sensing",
+    "open-meteo",
     "maplibre-gl",
     "gis",
     "cloudflare-workers",

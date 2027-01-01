@@ -3,7 +3,7 @@ import '../styles/editorial.css';
 import '../lib/sentinel-status.css';
 
 const title = 'Sentinel Api · Peta Titik Panas Satelit Indonesia';
-const description = 'Peta deteksi panas satelit NASA FIRMS VIIRS untuk Indonesia. Titik panas bukan konfirmasi kebakaran; dugaan sumber tetap dan kawasan sekitar kawah ditandai terpisah.';
+const description = 'Peta deteksi panas satelit NASA FIRMS VIIRS 375 m untuk Indonesia dengan suhu kecerahan (I-4/I-5), jejak piksel, cuaca permukaan indikatif, gambar AOI, dan tren analitik.';
 const canonicalUrl = 'https://fire.transbulent.id/';
 const ogImage = 'https://fire.transbulent.id/og-fire.png?v=20261124';
 const structuredData = {
@@ -81,7 +81,7 @@ const structuredData = {
     <link rel="preload" as="font" type="font/woff2" href="/fonts/Newsreader-wght.woff2" crossorigin />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="keywords" content="karhutla, titik panas, hotspot indonesia, kebakaran hutan, lahan gambut, NASA FIRMS, VIIRS 375m, pemisahan PLTU smelter, sentinel api" />
+    <meta name="keywords" content="karhutla, titik panas, hotspot indonesia, kebakaran hutan, lahan gambut, NASA FIRMS, VIIRS 375m, suhu kecerahan, sentinel api" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <link rel="canonical" href={canonicalUrl} />
     <meta name="theme-color" content="#141413" />
@@ -112,6 +112,7 @@ const structuredData = {
       </div>
       <nav class="top-nav" aria-label="Halaman utama">
         <a href="/" aria-current="page">00 Peta</a>
+        <a href="/analisis/">01 Analisis</a>
       </nav>
       <div class="top-actions">
         <button type="button" id="cmd-open" class="top-btn" aria-label="Buka perintah cepat">
@@ -171,6 +172,15 @@ const structuredData = {
             <button type="button" data-hours="72" aria-pressed="false">72 j</button>
             <button type="button" data-hours="168" aria-pressed="false">7 h</button>
           </div>
+          <div id="live-timelapse" class="live-timelapse" hidden>
+            <div class="live-tl-head">
+              <button id="live-tl-play" type="button">Putar 7 h</button>
+              <button id="live-tl-reset" type="button">Semua</button>
+              <output id="live-tl-label" for="live-tl-slider">Semua 7 hari</output>
+            </div>
+            <input id="live-tl-slider" type="range" min="0" max="144" step="6" value="144" aria-label="Jendela time-lapse 24 jam pada data 7 hari" />
+            <p class="live-tl-note">Jendela geser 24 jam pada arsip live 7 hari terakhir.</p>
+          </div>
         </section>
 
         <section id="replay-controls" hidden>
@@ -185,6 +195,20 @@ const structuredData = {
         </section>
 
         <p id="situation-summary" class="summary" role="status">Memuat ringkasan situasi…</p>
+
+        <section id="ai-brief" class="ai-brief" aria-label="Ringkasan situasi AI" hidden>
+          <div class="ai-brief-head">
+            <div class="ai-brief-title-group">
+              <span id="ai-brief-label">Ringkasan AI · 24 j</span>
+              <span id="ai-brief-time"></span>
+            </div>
+            <div class="ai-brief-tabs" role="group" aria-label="Pilih rentang ringkasan AI">
+              <button id="brief-tab-24h" type="button" data-brief-tab="24h" aria-pressed="true">24 j</button>
+              <button id="brief-tab-7d" type="button" data-brief-tab="7d" aria-pressed="false">7 h</button>
+            </div>
+          </div>
+          <p id="ai-brief-text"></p>
+        </section>
 
         <div class="frp-box">
           <div class="frp-head">
@@ -209,12 +233,81 @@ const structuredData = {
           <span class="leg-item"><i class="leg-volc"></i>Dekat kawah</span>
         </div>
 
+        <div class="research-filters" aria-label="Filter riset termal">
+          <label for="filter-frp-min">
+            <span>FRP min.</span>
+            <select id="filter-frp-min">
+              <option value="0">Semua</option>
+              <option value="10">≥ 10 MW</option>
+              <option value="50">≥ 50 MW</option>
+            </select>
+          </label>
+          <label for="filter-daynight">
+            <span>Lintasan</span>
+            <select id="filter-daynight">
+              <option value="all">Semua</option>
+              <option value="D">Siang</option>
+              <option value="N">Malam</option>
+            </select>
+          </label>
+        </div>
+
         <div class="layers">
           <label><input id="filter-conf" type="checkbox" checked /> Nominal+</label>
           <label><input id="filter-bbox" type="checkbox" data-map-control disabled /> Area peta saja</label>
+          <label><input id="toggle-footprint" type="checkbox" data-map-control disabled /> Tapak 375m</label>
           <label><input id="toggle-3d" type="checkbox" data-map-control disabled /> Medan 3D</label>
           <label><input id="toggle-imagery" type="checkbox" data-map-control disabled /> Satelit</label>
         </div>
+
+        <div class="aoi-bar" aria-label="Area studi kustom">
+          <button id="btn-aoi" type="button" data-map-control disabled aria-pressed="false">Gambar AOI</button>
+          <button id="btn-aoi-finish" type="button" hidden>Selesai AOI</button>
+          <button id="btn-aoi-clear" type="button" hidden>Hapus AOI</button>
+        </div>
+
+        <section id="aoi-card" class="aoi-card" aria-label="Ringkasan area kustom AOI" hidden>
+          <div class="card-head">
+            <div>
+              <div class="card-head-sub">Area Studi Kustom (AOI)</div>
+              <div id="aoi-status" class="card-head-title">Klik peta untuk menambah sudut</div>
+            </div>
+            <button id="aoi-close" type="button" class="card-close" aria-label="Tutup dan hapus AOI">×</button>
+          </div>
+          <dl id="aoi-metrics" class="mini-metrics" hidden>
+            <div><dt>Deteksi</dt><dd id="aoi-total">–</dd></div>
+            <div><dt>Sel unik (~ha)</dt><dd id="aoi-cells">–</dd></div>
+            <div><dt>FRP maks.</dt><dd id="aoi-frp">–</dd></div>
+            <div><dt>T_I4 maks.</dt><dd id="aoi-ti4">–</dd></div>
+          </dl>
+          <p id="aoi-note" class="card-note">Minimal 3 titik sudut untuk menutup poligon. Ekspor CSV/GeoJSON otomatis dibatasi AOI.</p>
+        </section>
+
+        <section id="cluster-card" class="cluster-card" aria-label="Detail klaster aktif dan cuaca permukaan" hidden>
+          <div class="card-head">
+            <div>
+              <div class="card-head-sub">Klaster Aktif · Indikatif</div>
+              <div id="cluster-title" class="card-head-title">–</div>
+            </div>
+            <button id="cluster-close" type="button" class="card-close" aria-label="Tutup detail klaster">×</button>
+          </div>
+          <dl class="mini-metrics">
+            <div><dt>Sel unik (~ha)</dt><dd id="cl-cell-area">–</dd></div>
+            <div><dt>Amplop (~ha)</dt><dd id="cl-env-area">–</dd></div>
+            <div><dt>FRP maks.</dt><dd id="cl-frp">–</dd></div>
+            <div><dt>T_I4 / ΔT maks.</dt><dd id="cl-temp">–</dd></div>
+          </dl>
+          <div class="weather-strip">
+            <div id="cl-weather-head" class="card-head-sub">Cuaca Permukaan · Open-Meteo</div>
+            <dl class="weather-grid">
+              <div><dt>Suhu</dt><dd id="cl-wx-temp">–</dd></div>
+              <div><dt>RH</dt><dd id="cl-wx-rh">–</dd></div>
+              <div><dt>Hujan 24j</dt><dd id="cl-wx-rain">–</dd></div>
+              <div><dt>Angin</dt><dd id="cl-wx-wind">–</dd></div>
+            </dl>
+            <p id="cl-wx-note" class="card-note">Jejak deteksi satelit bukan luas terbakar resmi KLHK. Kerucut angin hanya arah permukaan indikatif, bukan model dispersi asap.</p>
+          </div>
+        </section>
 
         <div class="export-row" aria-label="Ekspor katalog titik panas terfilter">
           <button id="btn-export-csv" type="button">Export CSV</button>
@@ -232,9 +325,9 @@ const structuredData = {
         <details class="about">
           <summary>Tentang data &amp; pemisahan industri</summary>
           <p>Data terbaru berasal dari NOAA-20 dan NOAA-21 (VIIRS ±375 m). Suomi NPP hanya muncul di arsip. Satelit tidak memantau setiap lokasi setiap saat. Awan dan jadwal lintasan membatasi deteksi dan kelengkapan rentang yang ditampilkan.</p>
-          <p>Jarak ke fasilitas, kawah, dan pola deteksi berulang hanya memberi dugaan sumber. Deteksi yang tidak terkategori belum tentu kebakaran. Klaster adalah kelompok titik berdekatan, bukan jumlah kebakaran terkonfirmasi.</p>
-          <p>Lencana zona gambut dan nama wilayah adalah perkiraan. FRP menunjukkan daya radiasi per deteksi, bukan luas kebakaran atau akumulasi lintas waktu.</p>
-          <p>Peta rujukan resmi: <a href="https://firms.modaps.eosdis.nasa.gov/map/">NASA FIRMS</a>.</p>
+          <p>Suhu kecerahan I-4/I-5 (Kelvin) bukan suhu nyala api lapangan; kanal I-4 jenuh di sekitar 367 K. Jejak piksel (scan × track) dan luas sel unik klaster bukan luas terbakar resmi KLHK.</p>
+          <p>Jarak ke fasilitas, kawah, dan pola deteksi berulang hanya memberi dugaan sumber. Deteksi yang tidak terkategori belum tentu kebakaran. FRP menunjukkan daya radiasi per deteksi, bukan akumulasi lintas waktu.</p>
+          <p>Peta rujukan resmi: <a href="https://firms.modaps.eosdis.nasa.gov/map/">NASA FIRMS</a>. Lihat juga <a href="/analisis/">halaman 01 Analisis &amp; Rekor</a>.</p>
         </details>
       </div>
     </aside>
@@ -249,7 +342,7 @@ const structuredData = {
       <div class="cmd-shell">
         <div class="cmd-input-row">
           <label class="sr-only" for="cmd-input">Cari wilayah, lapisan, ekspor, atau tema</label>
-          <input id="cmd-input" type="search" autocomplete="off" spellcheck="false" placeholder="Cari wilayah, mode, ekspor, atau tema…" />
+          <input id="cmd-input" type="search" autocomplete="off" spellcheck="false" placeholder="Cari wilayah, analisis, AOI, ekspor, atau tema…" />
           <kbd>Esc</kbd>
         </div>
         <ul id="cmd-list" class="cmd-list" role="listbox" aria-label="Daftar perintah"></ul>

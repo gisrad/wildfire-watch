@@ -1,6 +1,6 @@
-# Wildfire Watch · Sentinel Api v2.0
+# Wildfire Watch · Sentinel Api v2.5
 
-**Indonesia wildfire & peatland hotspot monitor powered by NASA FIRMS VIIRS 375 m — featuring a dual-theme broadsheet editorial UI (Obsidian / Warm Newsprint), suspected stationary thermal source flagging (PLTU, smelters, gas flares, kilns, active volcano craters), native SVG activity chart, viewport filtering, CSV/GeoJSON export, command palette, and a hardened Cloudflare Worker.**
+**Indonesia wildfire & peatland hotspot monitor powered by NASA FIRMS VIIRS 375 m — featuring brightness temperature (`T_I4`, `T_I5`, `ΔT`) & saturation flags, actual VIIRS `scan × track` pixel footprints, deduplicated cluster cell/envelope area estimates, Open-Meteo surface weather & indicative downwind cones, D1 daily rollups & live records, interactive AOI polygon drawing, a second `01 Analisis` broadsheet page, optional budget-capped Workers AI summaries, and a hardened Cloudflare Worker.**
 
 [![CI](https://github.com/gisrad/wildfire-watch/actions/workflows/ci.yml/badge.svg)](https://github.com/gisrad/wildfire-watch/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live_Map-fire.transbulent.id-ffb000?style=flat-square&logo=cloudflare&logoColor=12130e)](https://fire.transbulent.id/)
@@ -9,104 +9,48 @@
 [![Edge](https://img.shields.io/badge/Edge-Cloudflare_Workers_+_D1-f38020?style=flat-square&logo=cloudflareworkers&logoColor=white)](https://workers.cloudflare.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=flat-square)](LICENSE)
 
-![Sentinel Api v2.0 Obsidian desktop view over Indonesia](docs/preview-desktop.png)
+![Sentinel Api v2.5 Obsidian desktop view over Indonesia](docs/preview-desktop.png)
 
 <details>
-<summary>Warm Newsprint theme (Replay Kalteng 2019) &amp; mobile layout previews</summary>
+<summary>Warm Newsprint Replay, 01 Analisis page &amp; mobile previews</summary>
 
-![Sentinel Api v2.0 Warm Newsprint desktop view with Kalteng 2019 replay and SVG activity chart](docs/preview-newsprint.png)
+![Sentinel Api v2.5 Warm Newsprint desktop view with Kalteng 2019 replay](docs/preview-newsprint.png)
+
+![Sentinel Api v2.5 01 Analisis broadsheet page](docs/preview-analisis.png)
 
 <p align="center">
-  <img src="docs/preview-mobile.png" alt="Sentinel Api v2.0 mobile layout over Indonesia" width="340" />
+  <img src="docs/preview-mobile.png" alt="Sentinel Api v2.5 mobile layout over Indonesia" width="340" />
 </p>
 
 </details>
 
 ---
 
-## Why This Exists
+## Scientific Guardrails (P0)
 
-Raw satellite thermal anomaly feeds over Indonesia routinely conflate **active vegetation and peatland fires (*kebakaran hutan dan lahan / karhutla*)** with **stationary industrial heat sources** (captive coal-fired power plants / PLTU, nickel & alumina smelters in Morowali, Weda Bay, Konawe, and Obi, upstream oil & gas flare stacks, cement kilns, pulp mills) as well as **active volcanic craters**.
-
-On humid or non-peak fire days, stationary industrial infrastructure and degassing lava domes can dominate raw VIIRS hotspot counts, obscuring early-stage peatland ignitions. **Wildfire Watch (`Sentinel Api`)** flags likely stationary sources before rendering counts, clusters, or lists.
-
-> **Important caveats**: A hotspot is a satellite thermal detection, **not** a confirmed fire, and one fire can be detected multiple times across passes or satellites. Suomi NPP is **not** ingested or shown in live mode — it appears only in the offline Kalteng 2019 replay archive. Fire Radiative Power (`FRP`, MW) is shown per detection (or as the maximum per detection in a cluster detail) and is **never** summed across passes into an MW total.
+- **Hotspot ≠ confirmed fire**: satellite thermal anomalies are not ground-confirmed fires, and one fire can be detected across multiple passes/satellites.
+- **Brightness temperature ≠ flame temperature**: `T_I4` (3.74 µm) and `T_I5` (11.45 µm) are in Kelvin; channel I-4 saturates around **367 K** (explicitly flagged).
+- **Footprint & cluster area ≠ official burned area**: VIIRS `scan × track` footprints, unique 375 m cells (`~14.06 ha/cell`), and convex-hull envelopes are indicative detection footprints, never official KLHK burned area.
+- **Downwind cone ≠ smoke dispersion model**: the surface wind cone (`(wind_from_deg + 180) % 360` from Open-Meteo) indicates approximate surface wind direction, not a HYSPLIT/atmospheric dispersion model.
+- **FRP is never summed across time**: shown per detection or max per cluster.
+- **Suomi NPP is archive-only**: live mode ingests strictly `VIIRS_NOAA20_NRT` and `VIIRS_NOAA21_NRT`.
 
 ---
 
-## What's New in v2.0
+## What's New in v2.5
 
-| Area | Capability |
+| Feature | Summary |
 |---|---|
-| **Dual-Theme Broadsheet UI** | Instant switch between **Obsidian** (dark) and **Warm Newsprint** (light) with synchronized MapLibre basemap palettes (`World_Dark_Gray` ↔ `World_Light_Gray` + `/api/tiles/*` failover proxy) and persisted `localStorage` preference. |
-| **Editorial Typography** | Self-hosted `Newsreader`, `Schibsted Grotesk`, and `IBM Plex Mono` (`WOFF2`, strict `font-src 'self'`). Zero inline `style=""` attributes and zero emojis in `src/`. |
-| **Command Palette (`Ctrl+K` / `/`)** | Keyboard-driven quick navigation across the 6 Indonesian regions, theme toggle, live/replay mode switch, 3D terrain toggle, and data exports. |
-| **Native SVG Activity Chart** | Client-side time-series histogram (`#activity-chart`) separating candidate vegetation/peat detections from suspected stationary detections over the active window. |
-| **Viewport Filter & Export** | Toggle `#filter-bbox` to restrict counts/charts/lists to the current map extent, and export visible detections directly as **CSV** or **GeoJSON** (`src/scripts/export-fire.js`). |
-| **Hardened Edge Worker** | Rejects common scanner probe paths (`/.env`, `/.git`, `/wp-admin`, etc.) with `404` + `no-store`; enforces `X-Frame-Options: DENY`, `COOP`/`CORP: same-origin`, strict `CSP`, and atomic `Cache-Control` per content type. |
-| **Automated Quality Gates** | CI runs `check:security`, `check:ui` (fonts, inline styles, FIRMS link, forbidden terms, emoji check), `node --test tests/worker.test.mjs`, and `astro build`. |
+| **Thermal Signature (`A`)** | Worker parses `bright_ti4` & `bright_ti5` from FIRMS CSV; popups & exports show `T_I4`, `T_I5`, `ΔT`, I-4 saturation (`≥366.5 K`), and indicative thermal phase (`flaming` / `smoldering` / `active` / `mild`). Adds `FRP min.` and `Siang/Malam` filters. |
+| **Pixel Footprints & Cluster Area (`B`)** | Parses `scan × track` km; toggleable `Tapak 375m` polygon layer (`z ≥ 9.5`), unique 375 m cell count/area (`~ha`), and convex-hull cluster envelope on the map. |
+| **D1 Rollup, Records & 7-Day Time-Lapse (`C`)** | Non-destructive `daily_stats` (365-day retention) & `records` tables rolled up by cron *before* 7-day raw pruning, plus an interactive sliding 24 h time-lapse scrubber across the live 7-day dataset. |
+| **Surface Weather & Wind Cone (`D`)** | Read-only `/api/weather?lat=&lon=` proxy to Open-Meteo (snapped to `0.1°`, cached 45 min) displaying °C, RH%, 24 h rain, wind speed, and an indicative downwind polygon + centerline axis on the active cluster. |
+| **`01 Analisis` Page & Custom AOI (`E`)** | New `/analisis/` broadsheet page with 6 KPI record cards (separate from the Kalteng 2019 benchmark), 14/30/90-day SVG trend chart with 7-day moving average, WIB diurnal histogram, and 38-province ranking table. Interactive **Gambar AOI** polygon tool filters live stats & CSV/GeoJSON exports. |
+| **Optional Workers AI Briefs (`F`)** | Cron-driven 24 h & 7 d summaries via optional `[ai]` binding with strict `$3.50/mo` budget circuit breaker and automatic deterministic fallback (also used on `/api/brief`). |
 
 ---
 
-## Key Capabilities
-
-- **VIIRS 375 m NRT Ingestion (NOAA-20 + NOAA-21)**: A Cloudflare Worker cron (`*/30 * * * *`) pulls NRT thermal detections from `VIIRS_NOAA20_NRT` and `VIIRS_NOAA21_NRT` over Indonesia (`94.0°E–141.02°E`, `11.5°S–6.5°N`) into Cloudflare D1 (7-day retention).
-- **Read-Only API & Honest Health States**: Only the cron `scheduled` handler ingests, guarded by a D1 lease (`meta.scheduled_ingest_lease`, 20 min expiry, random owner token). `GET`/`HEAD` on `/api/hotspots` and `/api/status` never call FIRMS, never write to D1, and never claim the lease; responses carry `health` (`state`, `checked_at`, `last_good_at`, `last_check_failed`, `sources`). Stale, partial, empty, or unavailable databases are reported explicitly — never silently collapsed into zero detections.
-- **Suspected Stationary Source Flagging**: Separates candidate vegetation/peatland detections (`karhutla`) from suspected stationary sources (`#5cc8ff` / `#0369a1` rings for sites near catalogued facilities or repeating cells) and active volcano craters (`#e879f9` / `#9333ea` rings).
-- **Cross-Border Territory Exclusion**: Geometric border filter (`isForeignTerritory`) excludes adjacent Malaysian, Singaporean, Bruneian, Timor-Leste, and Papua New Guinean detections inside the bounding box.
-- **Hydrological Peatland Awareness (`GAMBUT`)**: Cross-references detections against 7 macro peatland corridors (`PEAT_CORRIDORS`) and disables Tier 2 repeating-cell suppression inside peatland corridors so multi-day subterranean peat smoldering is never muted.
-- **Historical Peat Megafire Replay (`Kalteng 2019`)**: Bundles **`43,786`** archival VIIRS 375 m detections across Pulang Pisau – Palangka Raya (`1–20 September 2019`), interactive 48-hour sliding window scrubber, and SVG FRP sparkline — running 100% locally with zero API keys.
-- **Resilient Map Loading & 3D Terrain**: Fetches data first and imports MapLibre GL v5 lazily; detection lists and detail dialogs keep working without WebGL or when external tiles fail. Optional 3D terrain (AWS Terrarium RGB DEM with atmospheric sky fog) and Esri World Imagery reference layer are toggleable.
-- **Mobile-Safe FIRMS Attribution**: The official [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/map/) verification link remains visible even when the mobile bottom sheet is collapsed.
-
----
-
-## Scientific Methodology & Limitations
-
-### 1. Two-Tier Thermal Source Classification (`src/scripts/thermal-sites.js`)
-
-| Tier | Mechanism | Scope & Criteria | Output Category |
-|---|---|---|---|
-| **Tier 1** | Coordinate catalog (`THERMAL_SITES`) | **74** industrial/energy sites (smelters, PLTU coal stations, oil & gas flares, coal mines, cement kilns, pulp mills) and **26** PVMBG active volcanoes with site-specific buffer radii (`2.5–7.5 km`). | `industri` or `vulkanik` |
-| **Tier 2** | 7-day SQLite spatiotemporal persistence (`queryPersistentCells` + `classifyThermalPoint`) | Uncatalogued `0.02°` (~2.2 km) grid cells with **`≥ 2` distinct days**, **`≥ 4` distinct orbital passes**, **`≥ 60%` nighttime detections**, and spatial spread **`≤ 1.8 km`** (prefiltered in D1 SQL). **Disabled inside `PEAT_CORRIDORS`**. | `industri` (`Termal Tetap`) |
-| **Default** | Remaining Indonesian detections | Vegetation, agricultural burning, forest/plantation fire, and peatland corridors. | `karhutla` (`Lahan / Hutan` or `Lahan Gambut`) |
-
-Both tiers are heuristics: they mark a detection as a *suspected* stationary source, not proof of the source of any detection.
-
-### 2. Known Scientific & Operational Limitations
-
-1. **Pixel Footprint Mixing (375 m I-Band)**: Individual VIIRS I-band pixels cover ~375 m at nadir and widen toward swath edges; vegetation fires near industrial radii may receive industrial context flags.
-2. **Cloud & Dense Haze Attenuation**: Thick cumulonimbus clouds and opaque smoke plumes attenuate optical/infrared detections.
-3. **Indicative Peatland Boundaries**: `PEAT_CORRIDORS` covers 7 macro basins for fast classification and does not replace official polygon delineations from KLHK / BRGM.
-4. **Tier 2 Uncatalogued Biomass Kilns**: Stationary kilns operating across multiple nights outside peatland corridors may be flagged as `Termal Tetap`.
-5. **Subterranean Smoldering Underestimation**: Low-temperature deep peat smoldering beneath intact canopy can fall below satellite NRT thresholds.
-6. **Duplicate Detections & FRP**: One fire can appear across multiple passes and both satellites. FRP is reported per detection (or max per detection inside a cluster detail) and is never summed into an MW total.
-7. **Ingest Latency**: Data lags by FIRMS NRT latency, the 30-minute cron schedule, and the 300 s edge cache.
-
----
-
-## Architecture
-
-```mermaid
-flowchart LR
-    FIRMS["NASA FIRMS EOSDIS (VIIRS NOAA-20 / NOAA-21 NRT)"] -->|"*/30 Cron + D1 Lease"| Worker["Cloudflare Worker (worker/index.js)"]
-    Worker -->|"Parameterized Batch & Border Filter"| D1[("Cloudflare D1 SQLite (7-Day Window)")]
-    D1 -->|"Hotspots + 0.02° Persistence Cells (read-only GET)"| Worker
-    Worker -->|"Health + 300s Cache API + CSP + /api/tiles/*"| Browser["Astro 5 + lazy MapLibre GL v5 (Obsidian / Newsprint)"]
-    Static["Bundled Replay JSON (43,786 Kalteng 2019 Pts)"] --> Browser
-```
-
-**Security Highlights** (see [SECURITY.md](SECURITY.md)):
-- `FIRMS_MAP_KEY` lives exclusively as a Cloudflare Worker Secret; `GET`/`HEAD` requests never touch upstream FIRMS.
-- Scanner probes (`/.env`, `/.git`, `/wp-admin`, etc.) return `404` with `Cache-Control: no-store`.
-- Strict `CSP` with `font-src 'self'`, `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `COOP`/`CORP: same-origin`, `Permissions-Policy` disabling geolocation/camera/microphone, and `X-Robots-Tag: noindex` on `/api/*`.
-- All D1 queries use parameterized `.bind(...)` statements.
-
----
-
-## Quickstart
-
-### 1. Local Frontend + Offline Replay (Zero API Keys Required)
+## Quickstart & Replay Archive Baking
 
 ```bash
 git clone https://github.com/gisrad/wildfire-watch.git
@@ -115,9 +59,15 @@ npm ci
 npm run dev
 ```
 
-Open `http://127.0.0.1:4324/` and switch to **Replay · Kalteng 2019** to explore all `43,786` historical detections locally.
+Open `http://127.0.0.1:4324/` and switch to **Replay · Kalteng 2019** (`43,786` authentic archival detections) without any API keys.
 
-### 2. Verification Gates
+To bake the optional second real FIRMS archive (**Sumsel 2023 · OKI–Palembang**) using your own FIRMS key:
+
+```bash
+FIRMS_MAP_KEY=your_key_here npm run bake:replay -- --scenario sumsel-2023
+```
+
+### Verification Gates
 
 ```bash
 npm run check:security
@@ -126,35 +76,24 @@ npm test
 npm run build
 ```
 
-### 3. Production Deployment on Cloudflare Workers + D1
+### Deploy on Cloudflare Workers + D1
 
-1. Copy the sanitized Wrangler template:
-   ```bash
-   cp wrangler.toml.example wrangler.toml
-   ```
-   *(Keep `wrangler.toml` untracked so your `account_id` and `database_id` stay private.)*
-2. Provision D1 and apply `worker/schema.sql`:
+1. Copy `wrangler.toml.example` → `wrangler.toml` (keep `wrangler.toml` untracked).
+2. Create D1 and apply `worker/schema.sql`:
    ```bash
    npx wrangler d1 create wildfire-watch
-   # Paste the returned database_id into wrangler.toml
    npx wrangler d1 execute wildfire-watch --remote --file=worker/schema.sql
    ```
-3. Configure your NASA FIRMS MAP Key ([request a key](https://firms.modaps.eosdis.nasa.gov/api/map_key/)):
+3. Set your NASA FIRMS key secret:
    ```bash
    npx wrangler secret put FIRMS_MAP_KEY
    ```
-4. Keep `[triggers] crons = ["*/30 * * * *"]` in `wrangler.toml`. Only the scheduled handler ingests FIRMS data; without the cron trigger `/api/hotspots` stays `unavailable` (`Cache-Control: no-store`).
-5. Verify, build, and deploy:
+4. Optionally uncomment `[ai]` in `wrangler.toml` for scheduled Workers AI briefs (falls back cleanly to deterministic summaries when omitted).
+5. Run gates and deploy:
    ```bash
    npm run check:security && npm run check:ui && npm test && npm run build
    npx wrangler deploy
    ```
-
-### 4. Rebuilding Historical Replay Data (Optional)
-
-```bash
-FIRMS_MAP_KEY=your_key_here npm run bake:replay
-```
 
 ---
 
@@ -162,44 +101,37 @@ FIRMS_MAP_KEY=your_key_here npm run bake:replay
 
 ```text
 wildfire-watch/
-├── .github/workflows/ci.yml    # GitHub Actions: security, UI hygiene, Worker tests, build
-├── astro.config.mjs            # Astro 5 static build config
-├── wrangler.toml.example       # Sanitized Cloudflare Worker + D1 + observability template
+├── .github/workflows/ci.yml    # Security, UI hygiene, Worker & metrics tests, Astro build
+├── wrangler.toml.example       # Sanitized Worker + D1 + optional [ai] + observability template
 ├── worker/
-│   ├── index.js                # Standalone edge router, read-only API, tile failover proxy & CSP
-│   ├── sentinel-ingest.js      # D1 ingest lease, health states & public run summaries
-│   └── schema.sql              # D1 detections + meta schema
+│   ├── index.js                # Standalone Worker: FIRMS ingest, D1 rollup, /api/hotspots|analytics|weather|brief|tiles
+│   ├── sentinel-ingest.js      # D1 ingest lease & public run health summaries
+│   └── schema.sql              # detections (+ ti4/ti5/scan/track), daily_stats, records, meta
 ├── tests/
-│   └── worker.test.mjs         # Node test runner suite (read-only GET, Suomi filter, lease, headers)
+│   └── worker.test.mjs         # Node test runner suite (read-only GET, lease, metrics, weather, rollup)
 ├── src/
-│   ├── lib/
-│   │   ├── sentinel-live.js    # Data-first live feed, health states & detail dialog
-│   │   ├── sentinel-map.js     # Lazy MapLibre loader with tile failover & no-WebGL fallback
-│   │   └── sentinel-status.css # Status & fallback panel styles
 │   ├── pages/
-│   │   ├── index.astro         # Broadsheet shell, command palette, SEO JSON-LD & layout
+│   │   ├── index.astro         # 00 Peta broadsheet UI, AOI tool, cluster/weather card & Ctrl+K palette
+│   │   ├── analisis.astro      # 01 Analisis: records, AI briefs, daily trend, diurnal WIB & provinces
 │   │   └── 404.astro           # Obsidian broadsheet 404 page
-│   ├── styles/
-│   │   └── editorial.css       # Obsidian / Warm Newsprint design tokens & responsive layout
+│   ├── styles/editorial.css    # Dual-theme broadsheet tokens (Obsidian / Warm Newsprint)
+│   ├── lib/                    # sentinel-live.js, sentinel-map.js, sentinel-status.css
 │   └── scripts/
-│       ├── fire.js             # MapLibre GL v5 controller, dual-theme layers, chart & replay
-│       ├── theme.js            # Dual-theme state & localStorage persistence
-│       ├── export-fire.js      # Pure ESM CSV & GeoJSON exporters
+│       ├── fire.js             # MapLibre v5 controller, footprints, wind cone, AOI & 7d time-lapse
+│       ├── analisis.js         # Broadsheet analytics charts, province table & independent brief loader
+│       ├── fire-metrics.js     # Pure ESM thermal phase, footprint, convex hull, wind cone, AOI & diurnal
+│       ├── export-fire.js      # CSV & GeoJSON exporters (includes thermal & pixel columns)
+│       ├── theme.js            # Dual-theme state & persistence
 │       ├── indonesia.js        # Archipelago presets, 38 provinces, TZ & peat corridors
-│       └── thermal-sites.js    # Border filter & 2-tier industrial/volcano classifier
+│       └── thermal-sites.js    # Border filter & 2-tier stationary thermal classifier
 ├── scripts/
-│   ├── bake-replay.mjs         # Archival FIRMS SP dataset builder
-│   ├── check-ui-hygiene.mjs    # Automated font, inline-style, FIRMS link, emoji & term guard
+│   ├── bake-replay.mjs         # Archival FIRMS SP builder (--scenario kalteng-2019|sumsel-2023)
+│   ├── check-ui-hygiene.mjs    # Fonts, inline styles, FIRMS link, emoji & forbidden-term guard
 │   └── security-check.mjs      # Pre-push secret/ID/email/path scanner
-├── public/
-│   ├── data/                   # Offline basemap GeoJSON + replay-kalteng-2019.json
-│   ├── fonts/                  # Self-hosted Newsreader, Schibsted Grotesk, IBM Plex Mono WOFF2
-│   ├── og-fire.png             # OpenGraph / Twitter card (1200×630)
-│   └── robots.txt & sitemap.xml
-├── docs/                       # Desktop Obsidian, Warm Newsprint & mobile previews
-├── CITATION.cff                # Machine-readable citation metadata (v2.0.0)
-├── SECURITY.md                 # Threat boundaries & vulnerability disclosure
-├── THIRD_PARTY_NOTICES.md      # Font, basemap & dataset attributions
+├── public/                     # Replay JSON, offline GeoJSON, self-hosted WOFF2 fonts, sitemap.xml
+├── docs/                       # Obsidian, Newsprint Replay, 01 Analisis & mobile previews
+├── CITATION.cff                # Software citation metadata (v2.5.0)
+├── THIRD_PARTY_NOTICES.md      # Fonts, Open-Meteo, Esri, AWS Terrain & NASA FIRMS notices
 └── LICENSE                     # MIT License
 ```
 
@@ -207,15 +139,12 @@ wildfire-watch/
 
 ## Ringkasan Bahasa Indonesia
 
-**Wildfire Watch (`Sentinel Api`) v2.0** adalah pemantau titik panas (*hotspot*) kebakaran hutan dan lahan (*karhutla*) Indonesia berbasis **NASA FIRMS VIIRS 375 m** yang dapat diakses di **[fire.transbulent.id](https://fire.transbulent.id/)**.
-
-Pembaruan utama v2.0:
-- **Desain Broadsheet Dua Tema**: Pilihan **Obsidian** (gelap) dan **Warm Newsprint** (terang) dengan sinkronisasi peta dasar Esri Canvas + proxy cadangan `/api/tiles/*`, serta tipografi lokal `Newsreader`, `Schibsted Grotesk`, dan `IBM Plex Mono`.
-- **Palet Perintah (`Ctrl+K` / `/`), Grafik SVG & Ekspor**: Lompat cepat antar wilayah, ganti tema/mode, aktifkan filter tampilan peta (`#filter-bbox`), pantau histogram aktivitas harian/jam dalam SVG native, serta unduh deteksi aktif ke **CSV** atau **GeoJSON**.
-- **Disiplin Ilmiah & Keamanan Edge**: Titik panas bukan konfirmasi kebakaran; Suomi NPP hanya muncul pada arsip **Replay Kalteng 2019** (43.786 deteksi); FRP tidak pernah dijumlahkan melintasi waktu; tautan verifikasi **NASA FIRMS** tetap terlihat di mode mobile saat panel dilipat; serta Worker diperkuat terhadap probe scanner dengan header CSP/COOP/CORP ketat dan observability aktif.
-
----
+**Wildfire Watch (`Sentinel Api`) v2.5** menambahkan metrik sains dan analitik lengkap di atas desain broadsheet dua tema (**Obsidian** / **Warm Newsprint**):
+- **Suhu Kecerahan (`T_I4`, `T_I5`, `ΔT`) & Tapak Piksel 375 m**: penanda kejenuhan sensor `I-4` (~367 K), fase termal indikatif, filter `FRP min.`/`Siang-Malam`, layer poligon `scan × track`, serta estimasi luas sel unik & amplop klaster.
+- **Rekor, Rollup D1 & Time-Lapse 7 Hari**: agregasi harian permanen (`daily_stats`), papan rekor live (`records`) terpisah dari benchmark Kalteng 2019, dan pemutar jendela geser 24 jam pada data live 7 hari.
+- **Cuaca Permukaan & Arah Angin Hilir Indikatif**: proxy **Open-Meteo** (`/api/weather`) untuk suhu °C, kelembapan %, hujan 24 jam, kecepatan angin, dan kerucut arah angin hilir pada klaster aktif.
+- **Halaman `01 Analisis` & Gambar AOI**: tren 14/30/90 hari, profil diurnal WIB, peringkat provinsi, ringkasan situasi AI opsional berbatas biaya (`$3.50/bulan`), dan alat poligon area kustom untuk statistik & ekspor CSV/GeoJSON.
 
 ## Citation & License
 
-Use GitHub's **"Cite this repository"** widget ([CITATION.cff](CITATION.cff)) to cite this software. Satellite data courtesy of NASA FIRMS EOSDIS ([Schroeder et al., 2014](https://doi.org/10.1016/j.rse.2013.12.008)). Code is licensed under the [MIT License](LICENSE); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party notices.
+Use GitHub's **"Cite this repository"** widget ([CITATION.cff](CITATION.cff)). Data courtesy of NASA FIRMS EOSDIS ([Schroeder et al., 2014](https://doi.org/10.1016/j.rse.2013.12.008)) and [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Code is released under the [MIT License](LICENSE).
